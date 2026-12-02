@@ -4,7 +4,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function fetchVideos() {
   if (USE_MOCKS) {
     await delay(400);
-    return ['demo.mov', 'ensantina.mp4', 'intro.mp4'];
+    return ['demo.mov'];
   }
   const res = await fetch('/api/videos');
   if (!res.ok) {
