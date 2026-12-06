@@ -25,6 +25,9 @@ export default defineConfig({
       // forwards /videos/testclip.mp4 (a file) while leaving /videos (the
       // page) to React Router.
       '^/videos/.+': 'http://localhost:8081',
+
+      // Sample
+      '/sample': 'http://localhost:8081'
     },
   },
 });

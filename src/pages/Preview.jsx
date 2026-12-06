@@ -15,10 +15,18 @@ import { thumbnailUrl } from '../api.js';
 import { analyzeFrame } from '../utils/pipeline.js';
 import FrameOverlay from '../components/FrameOverlay.jsx';
 import JobPanel from '../components/JobPanel.jsx';
+import SeedPanel from '../components/SeedPanel.jsx';
 import { useJob } from '../hooks/useJob.js';
+import { useSeeds } from '../hooks/useSeeds.js';
 
 export default function Preview() {
   const { filename } = useParams();
+  // Keyed by filename, so switching videos remounts the page and drops seeds,
+  // pin line and job state together, with no setState inside an effect.
+  return <PreviewPage key={filename} filename={filename} />;
+}
+
+function PreviewPage({ filename }) {
   const url = useMemo(() => thumbnailUrl(filename), [filename]);
 
   const [color, setColor] = useState('#e53935');
@@ -38,7 +46,7 @@ export default function Preview() {
   // without another setState in an effect.
   const [roiState, setRoiState] = useState({ url: null, roi: null });
   const roi = roiState.url === url ? roiState.roi : null;
-  const setRoi = (next) => setRoiState({ url, roi: next });
+  const setRoi = (nextRoi) => setRoiState({ url, roi: nextRoi });
   // What the detector found on the current settings.
   const [result, setResult] = useState({ groups: [], largest: null });
   // Frame size, kept in state (not just the ref) so the overlays can size
@@ -50,6 +58,23 @@ export default function Preview() {
 
   // Steps 4 and 5: submit the job and poll it to completion.
   const job = useJob(filename);
+
+  // The two seed clicks. Picking is opt-in ("Mark players"), so the original
+  // frame stays in crop-drag mode by default.
+  const {
+    seeds,
+    colors,
+    next,
+    error: seedError,
+    pick,
+    reset: resetSeeds,
+  } = useSeeds(filename);
+  const [marking, setMarking] = useState(false);
+  const pickingSeeds = marking && next !== null;
+
+  // Pin line, as a full-frame y. null means "no line". A preview aid for now:
+  // it is not sent to the backend yet.
+  const [pinLine, setPinLine] = useState(null);
 
   // Load the thumbnail and capture its pixels.
   useEffect(() => {
@@ -125,7 +150,9 @@ export default function Preview() {
             >
               <Typography variant="subtitle1">Original</Typography>
               <Typography variant="caption" color="text.secondary">
-                drag to set a search region
+                {pickingSeeds
+                  ? `click to place ${next.toUpperCase()}`
+                  : 'drag to set a search region'}
               </Typography>
             </Stack>
             {/* position: relative establishes the box the overlay is pinned to. */}
@@ -138,6 +165,9 @@ export default function Preview() {
                 roi={roi}
                 onRoiChange={setRoi}
                 interactive
+                seeds={seeds}
+                pinLine={pinLine}
+                onSeedPick={pickingSeeds ? pick : undefined}
               />
             </Box>
           </Box>
@@ -166,6 +196,8 @@ export default function Preview() {
                 width={dims.width}
                 height={dims.height}
                 centroid={largest?.centroid}
+                seeds={seeds}
+                pinLine={pinLine}
               />
             </Box>
           </Box>
@@ -199,72 +231,126 @@ export default function Preview() {
       </Stack>
 
       {status === 'ready' && (
-        <Paper variant="outlined" sx={{ p: 2.5 }}>
-          <Typography variant="h6" gutterBottom>
-            Largest connected group
-          </Typography>
-
-          <Stack
-            direction="row"
-            spacing={4}
-            useFlexGap
-            sx={{ flexWrap: 'wrap' }}
-            data-testid="stats"
-          >
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
-                GROUPS FOUND
-              </Typography>
-              <Typography variant="h6">{groups.length}</Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
-                LARGEST GROUP SIZE
-              </Typography>
-              <Typography variant="h6">{largest ? `${largest.size} px` : '--'}</Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
-                CENTROID
-              </Typography>
-              <Typography variant="h6" data-testid="centroid">
-                {largest ? `(${largest.centroid.x}, ${largest.centroid.y})` : 'no match'}
-              </Typography>
-            </Box>
-          </Stack>
-
-          {/* The unique feature's readout and reset. */}
-          <Stack
-            direction="row"
-            spacing={2}
-            useFlexGap
-            sx={{
-              mt: 2.5,
-              pt: 2,
-              borderTop: 1,
-              borderColor: 'divider',
-              alignItems: 'center',
-              flexWrap: 'wrap',
+        <>
+          <SeedPanel
+            seeds={seeds}
+            colors={colors}
+            next={next}
+            error={seedError}
+            marking={marking}
+            onStartMarking={() => setMarking(true)}
+            onReset={() => {
+              resetSeeds();
+              setMarking(false);
             }}
-          >
-            {roi ? (
+            onUseColor={setColor}
+          />
+
+          <Stack spacing={1} sx={{ maxWidth: 480 }} data-testid="pin-line-controls">
+            <Typography id="pin-line-label">
+              Pin line: {pinLine == null ? 'off' : `y = ${pinLine}`}
+            </Typography>
+            {pinLine == null ? (
+              <Button
+                size="small"
+                sx={{ alignSelf: 'flex-start' }}
+                onClick={() => setPinLine(Math.round(dims.height * 0.7))}
+                data-testid="show-pin-line"
+              >
+                Show pin line
+              </Button>
+            ) : (
               <>
-                <Chip
-                  size="small"
-                  label={`Search region: x=${roi.x} y=${roi.y} w=${roi.width} h=${roi.height}`}
+                <Slider
+                  aria-labelledby="pin-line-label"
+                  min={0}
+                  max={dims.height}
+                  value={pinLine}
+                  onChange={(_, v) => setPinLine(v)}
                 />
-                <Button size="small" onClick={() => setRoi(null)} data-testid="clear-roi">
-                  Clear region
+                <Button
+                  size="small"
+                  sx={{ alignSelf: 'flex-start' }}
+                  onClick={() => setPinLine(null)}
+                >
+                  Remove pin line
                 </Button>
               </>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                Searching the whole frame. Drag a rectangle on the original to
-                ignore dark borders that out-size the salamander.
-              </Typography>
             )}
+            <Typography variant="caption" color="text.secondary">
+              A pin can only be declared when both tips are below this line
+              (larger y). It is a preview aid for now: it is not sent to the
+              backend yet.
+            </Typography>
           </Stack>
-        </Paper>
+
+          <Paper variant="outlined" sx={{ p: 2.5 }}>
+            <Typography variant="h6" gutterBottom>
+              Largest connected group
+            </Typography>
+
+            <Stack
+              direction="row"
+              spacing={4}
+              useFlexGap
+              sx={{ flexWrap: 'wrap' }}
+              data-testid="stats"
+            >
+              <Box>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  GROUPS FOUND
+                </Typography>
+                <Typography variant="h6">{groups.length}</Typography>
+              </Box>
+              <Box>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  LARGEST GROUP SIZE
+                </Typography>
+                <Typography variant="h6">{largest ? `${largest.size} px` : '--'}</Typography>
+              </Box>
+              <Box>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  CENTROID
+                </Typography>
+                <Typography variant="h6" data-testid="centroid">
+                  {largest ? `(${largest.centroid.x}, ${largest.centroid.y})` : 'no match'}
+                </Typography>
+              </Box>
+            </Stack>
+
+            {/* The unique feature's readout and reset. */}
+            <Stack
+              direction="row"
+              spacing={2}
+              useFlexGap
+              sx={{
+                mt: 2.5,
+                pt: 2,
+                borderTop: 1,
+                borderColor: 'divider',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+              }}
+            >
+              {roi ? (
+                <>
+                  <Chip
+                    size="small"
+                    label={`Search region: x=${roi.x} y=${roi.y} w=${roi.width} h=${roi.height}`}
+                  />
+                  <Button size="small" onClick={() => setRoi(null)} data-testid="clear-roi">
+                    Clear region
+                  </Button>
+                </>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  Searching the whole frame. Drag a rectangle on the original to
+                  ignore dark borders that out-size the salamander.
+                </Typography>
+              )}
+            </Stack>
+          </Paper>
+        </>
       )}
 
       <JobPanel
@@ -275,6 +361,7 @@ export default function Preview() {
         targetColor={color}
         threshold={threshold}
         roi={roi}
+        pinLine={pinLine}
       />
     </Stack>
   );

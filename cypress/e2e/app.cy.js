@@ -244,4 +244,15 @@ describe('Job submission and tracking', () => {
 
     cy.get('[data-testid=job-error]').should('contain', 'Missing targetColor');
   });
+
+  it('places two seeds after "Mark players", then hands the surface back to cropping', () => {
+  cy.visit('/preview/demo.mov');
+  cy.get('[data-testid=crop-surface]').should('exist');        // default is cropping
+  cy.get('[data-testid=mark-players]').click();
+  cy.get('[data-testid=seed-surface]').click(100, 100);
+  cy.get('[data-testid=seed-p1]').should('exist');
+  cy.get('[data-testid=seed-surface]').click(300, 100);
+  cy.get('[data-testid=seed-p2]').should('exist');
+  cy.get('[data-testid=crop-surface]').should('exist');
+});
 });

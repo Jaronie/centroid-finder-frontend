@@ -14,6 +14,49 @@ export async function fetchTracksCsv(resultUrl) {
   return res.text();
 }
 
+console.log('VITE_USE_MOCKS =', JSON.stringify(import.meta.env.VITE_USE_MOCKS));
+
+function mockCanvas() {
+  const c = document.createElement('canvas');
+  c.width = 640;
+  c.height = 360;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1b2a3a';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#e53935';
+  ctx.beginPath();
+  ctx.arc(220, 180, 80, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#43a047';
+  ctx.fillRect(380, 110, 140, 140);
+  return c;
+}
+
+function mockThumbnail() {
+  return mockCanvas().toDataURL('image/jpeg');
+}
+
+/**
+ * The color of one pixel of a video's first frame, as bare RRGGBB (no "#").
+ * x and y are full-frame pixels. Backs the seed picker's color readout.
+ */
+export async function fetchSampleColor(filename, x, y) {
+  if (USE_MOCKS) {
+    await delay(150);
+    const [r, g, b] = mockCanvas().getContext('2d').getImageData(x, y, 1, 1).data;
+    return [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  const params = new URLSearchParams({ x: String(x), y: String(y) });
+  const res = await fetch(`/sample/${encodeURIComponent(filename)}?${params}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error ?? `Request failed (${res.status})`);
+  }
+  const body = await res.json();
+  return body.color;
+}
+
+
 export async function fetchVideos() {
   if (USE_MOCKS) {
     await delay(400);
@@ -31,22 +74,6 @@ export function thumbnailUrl(filename) {
   return USE_MOCKS ? mockThumbnail() : `/thumbnail/${encodeURIComponent(filename)}`;
 }
 
-// A dark frame with a red circle and a green square, so you can test color matching.
-function mockThumbnail() {
-  const c = document.createElement('canvas');
-  c.width = 640;
-  c.height = 360;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1b2a3a';
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.fillStyle = '#e53935';
-  ctx.beginPath();
-  ctx.arc(220, 180, 80, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#43a047';
-  ctx.fillRect(380, 110, 140, 140);
-  return c.toDataURL('image/jpeg');
-}
 // ---------------------------------------------------------------------------
 // Job submission and tracking (steps 4 and 5).
 //

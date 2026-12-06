@@ -10,6 +10,9 @@ import {
   Typography,
 } from '@mui/material';
 
+import TracksView from './TracksView.jsx';
+
+
 /**
  * Steps 4 and 5: submit the job, then show its progress and the finished CSV.
  *
@@ -33,6 +36,7 @@ export default function JobPanel({
   targetColor,
   threshold,
   roi,
+  pinLine,
 }) {
   const running = status === 'processing';
   const hex = targetColor.replace(/^#/, '').toUpperCase();
@@ -111,11 +115,11 @@ export default function JobPanel({
                 Finished. The results are ready:
               </Typography>
               <Stack
-            direction="row"
-            spacing={1.5}
-            useFlexGap
-            sx={{ alignItems: 'center', flexWrap: 'wrap' }}
-          >
+                direction="row"
+                spacing={1.5}
+                useFlexGap
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+              >
                 <Button
                   variant="outlined"
                   component={MuiLink}
@@ -130,7 +134,9 @@ export default function JobPanel({
                 </Typography>
               </Stack>
               <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-                One row per frame, as <code>seconds,x,y</code>. A row of{' '}
+                One row per frame, as <code><Box sx={{ mt: 2 }}>
+                  <TracksView resultUrl={resultUrl} pinLine={pinLine} />
+                </Box></code>. A row of{' '}
                 <code>-1,-1</code> means nothing matched in that frame.
               </Typography>
             </Box>
