@@ -1,5 +1,18 @@
+import sampleTracksCsv from './fixtures/sample-tracks.csv?raw';
+
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Fetches a finished job's CSV as text. Mock mode returns the wave-0 sample. */
+export async function fetchTracksCsv(resultUrl) {
+  if (USE_MOCKS) {
+    await delay(200);
+    return sampleTracksCsv;
+  }
+  const res = await fetch(resultUrl);
+  if (!res.ok) throw new Error(`Could not load results (${res.status})`);
+  return res.text();
+}
 
 export async function fetchVideos() {
   if (USE_MOCKS) {
