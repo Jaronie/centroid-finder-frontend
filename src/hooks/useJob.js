@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { startJob, fetchJobStatus } from '../api.js';
 
 /** How often to ask the server for job status. */
 const POLL_INTERVAL_MS = 1000;

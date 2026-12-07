@@ -11,7 +11,6 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { fetchPreview, thumbnailUrl } from '../api.js';
 import { analyzeFrame } from '../utils/pipeline.js';
 import { parseGameSettings } from '../utils/gameSettings.js';
 import { seedOrder } from '../utils/seedOrder.js';
