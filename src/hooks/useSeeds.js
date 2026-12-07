@@ -35,6 +35,12 @@ export function useSeeds(filename) {
     [filename, next]
   );
 
+  /** Exchanges P1 and P2, colors included, for when the clicks came in the wrong order. */
+  const swap = useCallback(() => {
+    setSeeds((s) => ({ p1: s.p2, p2: s.p1 }));
+    setColors((c) => ({ p1: c.p2, p2: c.p1 }));
+  }, []);
+
   const reset = useCallback(() => {
     generation.current += 1;
     setSeeds({ p1: null, p2: null });
@@ -42,5 +48,5 @@ export function useSeeds(filename) {
     setError(null);
   }, []);
 
-  return { seeds, colors, next, error, pick, reset };
+  return { seeds, colors, next, error, pick, swap, reset };
 }

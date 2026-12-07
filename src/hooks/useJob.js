@@ -31,7 +31,10 @@ export function useJob(filename) {
 
   /** Step 4: submit the job with the settings currently on screen. */
   const submit = useCallback(
+    
     async (targetColor, threshold) => {
+      const id = await startJob(filename, targetColor, threshold, options);
+      
       setSubmitting(true);
       setError(null);
       setResultUrl(null);
